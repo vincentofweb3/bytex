@@ -1,0 +1,43 @@
+{
+  "schemaVersion": "2.0",
+  "id": "community-negative-funding-squeeze",
+  "name": "Negative-funding squeeze",
+  "description": "BTCUSDT perpetual, 4-hour bars, long only. When the last funding settlement was negative, shorts are paying longs to keep their positions open: the crowd is short. The strategy buys at the bar close and holds for three days, on the view that a crowded short is fuel for a squeeze. Stop two ATR below the entry; no target; out after 18 bars.",
+  "metadata": { "tags": ["funding", "positioning", "contrarian", "perpetual", "community"], "difficulty": "simple" },
+  "instruments": [ { "ref": "primary", "marketKey": "bx-market:v2/BINANCE/BTCUSDT-PERP" } ],
+  "candleSeriesDefinitions": [
+    { "ref": "main", "instrument": "primary", "step": 4, "aggregation": "hour", "priceType": "last", "source": "provider" }
+  ],
+  "parameters": [
+    { "name": "fundingBelow", "type": "decimal", "label": "Buy while the last funding rate is below (% per settlement)", "value": "0", "min": "-0.1", "max": "0.01", "step": "0.001" },
+    { "name": "holdBars", "type": "int", "label": "Hold (4-hour bars)", "value": "18", "min": "1", "max": "120", "step": "1" },
+    { "name": "stopAtr", "type": "decimal", "label": "Stop (x ATR 14)", "value": "2", "min": "0.5", "max": "6", "step": "0.25" },
+    { "name": "riskPct", "type": "decimal", "label": "Risk per trade (% of balance)", "value": "1", "min": "0.1", "max": "3", "step": "0.1" }
+  ],
+  "nodes": [
+    { "id": "bars", "type": "data.bars", "params": { "candleSeries": "main" } },
+    { "id": "funding", "type": "data.funding" },
+    { "id": "atr", "type": "ind.atr", "params": { "period": 14 } },
+    { "id": "shortsCrowded", "type": "cond.compare", "params": { "op": "lt", "value": { "$param": "fundingBelow" } } },
+    { "id": "stopDistance", "type": "ind.math", "params": { "op": "multiply", "value": { "$param": "stopAtr" } } },
+    { "id": "stop", "type": "ind.math", "params": { "op": "subtract" } },
+    { "id": "buy", "type": "act.order", "params": { "side": "buy", "orderType": "market", "sizing": { "mode": "riskPercent", "value": { "$param": "riskPct" } }, "onlyWhenFlat": true, "tag": "squeeze-long" } },
+    { "id": "exit", "type": "risk.exit", "params": {
+        "stop": { "anchor": "entry", "offset": { "unit": "atr", "value": { "$param": "stopAtr" } } },
+        "target": { "unit": "none" },
+        "trail": { "enabled": false },
+        "timeStopBars": { "$param": "holdBars" } } }
+  ],
+  "edges": [
+    { "from": "bars:bars", "to": "atr:bars" },
+    { "from": "funding:rate", "to": "shortsCrowded:a" },
+    { "from": "atr:value", "to": "stopDistance:a" },
+    { "from": "bars:close", "to": "stop:a" },
+    { "from": "stopDistance:value", "to": "stop:b" },
+    { "from": "shortsCrowded:out", "to": "buy:trigger" },
+    { "from": "stop:value", "to": "buy:stop" },
+    { "from": "buy:position", "to": "exit:position" },
+    { "from": "atr:value", "to": "exit:atr" }
+  ],
+  "repeat": { "enabled": true }
+}
