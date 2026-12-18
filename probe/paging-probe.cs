@@ -7,6 +7,8 @@
 #:project ../src/Bytex.Adapters.Gate/Bytex.Adapters.Gate.csproj
 #:project ../src/Bytex.Adapters.Hyperliquid/Bytex.Adapters.Hyperliquid.csproj
 #:property PublishAot=false
+#:property TreatWarningsAsErrors=false
+#:property NoWarn=IDE0011
 
 // Multi-page history probe. The live suite asks each venue for 12 hourly bars (one page); this asks for windows
 // several pages long, recent and old, and checks what a pager can get wrong: gaps, duplicates, order, and edges.
